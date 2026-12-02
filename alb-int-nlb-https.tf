@@ -9,14 +9,17 @@ locals {
   domain_name        = "" # Domain name of your service
   network_id         = "" # ID of the network where the VMs are located
   ip_address_int_nlb = "" # IP address of the internal Network Load Balancer
+  zone_1             = "" # First availability zone
+  zone_2             = "" # Second availability zone
+  zone_3             = "" # Third availability zone
   certificate        = "" # Path to a file with a certificate
   private_key        = "" # Path to a file with a private key
 
   # The following settings are predefined. Change them only if necessary.
   network_name        = "alb-network"        # Network name
-  subnet_a_name       = "alb-subnet-a"       # Subnet-a name
-  subnet_b_name       = "alb-subnet-b"       # Subnet-b name
-  subnet_d_name       = "alb-subnet-d"       # Subnet-d name
+  subnet_1_name       = "alb-subnet-1"       # Subnet-1 name
+  subnet_2_name       = "alb-subnet-2"       # Subnet-2 name
+  subnet_3_name       = "alb-subnet-3"       # Subnet-3 name
   security_group_name = "alb-security-group" # Security group name
   static_address_name = "alb-static-address" # Static address name
   target_group_name   = "alb-target-group"   # Target group name
@@ -34,26 +37,26 @@ locals {
 
 # Network infrastructure
 
-resource "yandex_vpc_subnet" "alb-subnet-a" {
-  description    = "Subnet-a in the ru-central1-a availability zone for Application Load Balancer network"
-  name           = local.subnet_a_name
-  zone           = "ru-central1-a"
+resource "yandex_vpc_subnet" "alb-subnet-1" {
+  description    = "Subnet-1 in the ${local.zone_1} availability zone for Application Load Balancer network"
+  name           = local.subnet_1_name
+  zone           = local.zone_1
   network_id     = local.network_id
   v4_cidr_blocks = ["10.51.0.0/16"]
 }
 
-resource "yandex_vpc_subnet" "alb-subnet-b" {
-  description    = "Subnet-b in the ru-central1-b availability zone for Application Load Balancer network"
-  name           = local.subnet_b_name
-  zone           = "ru-central1-b"
+resource "yandex_vpc_subnet" "alb-subnet-2" {
+  description    = "Subnet-2 in the ${local.zone_2} availability zone for Application Load Balancer network"
+  name           = local.subnet_2_name
+  zone           = local.zone_2
   network_id     = local.network_id
   v4_cidr_blocks = ["10.52.0.0/16"]
 }
 
-resource "yandex_vpc_subnet" "alb-subnet-d" {
-  description    = "Subnet-d in the ru-central1-d availability zone for Application Load Balancer network"
-  name           = local.subnet_d_name
-  zone           = "ru-central1-d"
+resource "yandex_vpc_subnet" "alb-subnet-3" {
+  description    = "Subnet-3 in the ${local.zone_3} availability zone for Application Load Balancer network"
+  name           = local.subnet_3_name
+  zone           = local.zone_3
   network_id     = local.network_id
   v4_cidr_blocks = ["10.53.0.0/16"]
 }
@@ -97,7 +100,7 @@ resource "yandex_vpc_address" "static-address" {
   description = "Static public IP address for the Application Load Balancer"
   name        = "alb-static-address"
   external_ipv4_address {
-    zone_id                  = "ru-central1-a"
+    zone_id                  = local.zone_1
     ddos_protection_provider = "qrator"
   }
 }
@@ -118,8 +121,9 @@ resource "yandex_cm_certificate" "user-certificate" {
 
 resource "yandex_sws_security_profile" "sws-profile" {
   description    = "Security profile for the Application Load Balancer"
-  name           = local.sws_profile_name
+  name        = local.sws_profile_name
   default_action = "ALLOW"
+  disallow_data_processing = false
 
   security_rule {
     description = "Smart protection is enabled in full mode"
@@ -197,16 +201,16 @@ resource "yandex_alb_load_balancer" "alb" {
 
   allocation_policy {
     location {
-      zone_id   = "ru-central1-a"
-      subnet_id = yandex_vpc_subnet.alb-subnet-a.id
+      zone_id   = local.zone_1
+      subnet_id = yandex_vpc_subnet.alb-subnet-1.id
     }
     location {
-      zone_id   = "ru-central1-b"
-      subnet_id = yandex_vpc_subnet.alb-subnet-b.id
+      zone_id   = local.zone_2
+      subnet_id = yandex_vpc_subnet.alb-subnet-2.id
     }
     location {
-      zone_id   = "ru-central1-d"
-      subnet_id = yandex_vpc_subnet.alb-subnet-d.id
+      zone_id   = local.zone_3
+      subnet_id = yandex_vpc_subnet.alb-subnet-3.id
     }
   }
 
